@@ -1,21 +1,27 @@
 from pathlib import Path
 import joblib
 import pandas as pd
-from sklearn.feature_extraction.text import TfidfVectorizer
-from sklearn.metrics.pairwise import cosine_similarity
 from vaderSentiment.vaderSentiment import SentimentIntensityAnalyzer
 from backend.app.core.config import settings
+from backend.app.services.rag import Retriever, generate
 
 class AIService:
     """CPU-first local inference. No paid API or GPU is required."""
     def __init__(self):
         self.intent_model = None
-        self.vectorizer = None
-        self.matrix = None
+        self.retriever = None
         self.examples = []
         self.sentiment = SentimentIntensityAnalyzer()
+        self.bert = None
+        self._load_bert()
         self._load_intent()
         self._load_retrieval()
+
+    def _load_bert(self):
+        path = Path(settings.distilbert_path)
+        if (path / "config.json").exists():
+            from transformers import pipeline
+            self.bert = pipeline("text-classification", model=str(path), tokenizer=str(path))
 
     def _load_intent(self):
         path = Path(settings.intent_model_path)
@@ -36,8 +42,7 @@ class AIService:
                 return
             df = df.head(30000)
             self.examples = df[["instruction", "response", "intent", "category"]].to_dict("records")
-            self.vectorizer = TfidfVectorizer(ngram_range=(1,2), min_df=1, max_features=30000, stop_words="english")
-            self.matrix = self.vectorizer.fit_transform(df["instruction"].astype(str))
+            self.retriever = Retriever(df["instruction"].astype(str).tolist(), "artifacts/index")
         except Exception as exc:
             print(f"Retrieval index could not load: {exc}")
 
@@ -48,38 +53,37 @@ class AIService:
                 intent = str(self.intent_model.predict([text])[0])
             except Exception as exc:
                 print(f"Intent prediction failed: {exc}")
+        confidence = None
+        if self.bert is not None:
+            top = self.bert(text, truncation=True, max_length=128)[0]
+            intent, confidence = top["label"], round(float(top["score"]), 4)
         scores = self.sentiment.polarity_scores(text)
         compound = scores["compound"]
         sentiment = "positive" if compound >= 0.05 else "negative" if compound <= -0.05 else "neutral"
         sentiment_confidence = abs(compound)
         return {
             "intent": intent,
-            "intent_confidence": None,
+            "intent_confidence": confidence,
             "sentiment": sentiment,
             "sentiment_confidence": round(sentiment_confidence, 4),
             "sentiment_method": "VADER lexicon baseline",
             "similar_examples": self.search(text, 3),
-            "confidence_note": "Intent confidence is omitted for LinearSVC because its decision margin is not a calibrated probability."
+            "confidence_note": "Confidence is a DistilBERT softmax score (not calibrated); LinearSVC gives none."
         }
 
     def search(self, text: str, k: int | None = None):
-        if self.vectorizer is None or self.matrix is None:
+        if self.retriever is None:
             return []
-        query = self.vectorizer.transform([text])
-        scores = cosine_similarity(query, self.matrix).ravel()
-        count = min(k or settings.top_k, len(scores))
-        ids = scores.argsort()[-count:][::-1]
-        return [{**self.examples[int(i)], "similarity": round(float(scores[i]), 4)} for i in ids if scores[i] > 0]
+        hits = self.retriever.search(text, k or settings.top_k)
+        return [{**self.examples[i], "similarity": round(score, 4)} for i, score in hits
+                if score >= settings.min_similarity]
 
     def answer(self, question: str):
         sources = self.search(question)
         if not sources:
-            return {"answer": "I could not find a sufficiently similar support example. Please rephrase or escalate to a human support agent.", "sources": [], "generated": False}
-        return {
-            "answer": sources[0]["response"],
-            "sources": sources,
-            "generated": False,
-            "note": "This is retrieval-based: the response comes from a matching dataset example, not an LLM-generated answer."
-        }
+            return {"answer": "I could not find a relevant source. Escalating to a human agent.",
+                    "sources": [], "generated": False}
+        reply = generate(question, sources)
+        return {"answer": reply or sources[0]["response"], "sources": sources, "generated": bool(reply)}
 
 ai_service = AIService()

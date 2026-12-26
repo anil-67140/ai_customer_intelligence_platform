@@ -1,0 +1,23 @@
+services:
+  db:
+    image: postgres:17
+    environment: {POSTGRES_USER: app, POSTGRES_PASSWORD: app, POSTGRES_DB: insightai}
+    healthcheck: {test: ["CMD-SHELL", "pg_isready -U app -d insightai"], interval: 5s, retries: 10}
+    volumes: ["pgdata:/var/lib/postgresql/data"]
+  api:
+    build: .
+    env_file: .env
+    environment: {DATABASE_URL: "postgresql+psycopg://app:app@db:5432/insightai", REDIS_URL: "redis://redis:6379/0"}
+    ports: ["8000:8000"]
+    volumes: ["./data:/app/data", "./artifacts:/app/artifacts"]
+    depends_on: {db: {condition: service_healthy}}
+  redis:
+    image: redis:7
+  worker:
+    build: .
+    command: celery -A backend.app.worker.celery worker --loglevel=info
+    env_file: .env
+    environment: {DATABASE_URL: "postgresql+psycopg://app:app@db:5432/insightai", REDIS_URL: "redis://redis:6379/0"}
+    volumes: ["./data:/app/data", "./artifacts:/app/artifacts"]
+    depends_on: [api, redis]
+volumes: {pgdata: {}}

@@ -3,13 +3,15 @@
 A student-built, CPU-first AI engineering portfolio project. It combines classical NLP, a Hugging Face dataset, FastAPI, SQL database persistence, authentication, batch processing, retrieval, analytics and a Streamlit UI.
 
 ## Hardware target
-Windows 10/11, 8 GB RAM, no NVIDIA GPU. Python 3.11 recommended. Train the initial model on CPU with a subset; use free Google Colab GPU for optional DistilBERT fine-tuning later.
+Windows 10/11, 8 GB RAM, no NVIDIA GPU. Python 3.13 recommended. Train the initial model on CPU with a subset; use free Google Colab GPU for optional DistilBERT fine-tuning later.
 
 ## Stack
 - Dataset: Bitext customer support dataset on Hugging Face (`bitext/Bitext-customer-support-llm-chatbot-training-dataset`)
 - Intent classifier: TF-IDF + LinearSVC (trained locally)
 - Sentiment: VADER lexicon baseline (no GPU)
-- Retrieval: TF-IDF cosine similarity over dataset examples
+- Retrieval: Sentence Transformers + FAISS
+- Answers: LLM with cited sources (set LLM_API_KEY in .env)
+- Deploy: Docker Compose + PostgreSQL, GitHub Actions CI
 - API: FastAPI + Pydantic
 - Database: SQLite locally through SQLAlchemy (PostgreSQL can be configured later)
 - UI: Streamlit
@@ -17,7 +19,7 @@ Windows 10/11, 8 GB RAM, no NVIDIA GPU. Python 3.11 recommended. Train the initi
 
 ## Quick start (PowerShell)
 ```powershell
-py -3.11 -m venv .venv
+py -3.13 -m venv .venv
 .\.venv\Scripts\Activate.ps1
 python -m pip install --upgrade pip
 pip install -r requirements.txt
@@ -88,3 +90,17 @@ This is a portfolio MVP, not a hardened production service. Before public deploy
 - Add pgvector and sentence-transformer embeddings.
 - Add local Ollama generation only if laptop memory permits; the core app does not require it.
 - Add CI workflow and deployment after local tests pass.
+
+## Evaluate retrieval
+```
+python -m ml.evaluate_rag
+```
+## Run with Docker
+Run the data and training steps first, then `docker compose up --build`.
+
+## Train DistilBERT (free Colab GPU)
+Open `notebooks/train_distilbert.ipynb` in Colab, select a T4 GPU, Run all, then unzip
+`distilbert.zip` into `artifacts/` (so `artifacts/distilbert/config.json` exists). Restart the API.
+
+## Extras
+Background jobs: `POST /api/v1/batch/jobs` (needs Redis; use Docker Compose). Metrics: `/metrics`.

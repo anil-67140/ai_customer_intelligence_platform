@@ -19,3 +19,20 @@ def root():
 @app.get("/health")
 def health():
     return {"status": "ok", "service": settings.app_name}
+
+# Logging and monitoring
+import logging, time, uuid
+from prometheus_fastapi_instrumentator import Instrumentator
+
+logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
+
+@app.middleware("http")
+async def log_requests(request, call_next):
+    start, rid = time.perf_counter(), uuid.uuid4().hex[:8]
+    response = await call_next(request)
+    logging.info("id=%s %s %s status=%s ms=%.1f", rid, request.method, request.url.path,
+                 response.status_code, (time.perf_counter() - start) * 1000)
+    response.headers["X-Request-ID"] = rid
+    return response
+
+Instrumentator().instrument(app).expose(app)

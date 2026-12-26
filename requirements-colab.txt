@@ -1,7 +1,0 @@
-# Install in Google Colab only for optional transformer experiments
-transformers>=4.45,<5
-datasets>=3,<5
-evaluate>=0.4,<1
-accelerate>=1,<2
-scikit-learn>=1.5,<2
-pandas>=2.2,<3

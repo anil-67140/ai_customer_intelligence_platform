@@ -1,4 +1,5 @@
-import io, csv
+import io, csv, json
+from pathlib import Path
 from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
 from sqlalchemy.orm import Session
 from sqlalchemy import desc, func
@@ -9,6 +10,7 @@ from backend.app.schemas.requests import (AnalyzeRequest, ChatRequest, RegisterR
 from backend.app.services.ai_service import ai_service
 from backend.app.core.security import hash_password, verify_password, create_access_token, get_current_user
 from backend.app.core.config import settings
+from backend.app.worker import analyze_batch
 
 router = APIRouter(prefix="/api/v1")
 
@@ -96,7 +98,24 @@ def feedback(record_id: int, payload: FeedbackRequest, db: Session = Depends(get
 
 @router.get("/models/status")
 def model_status():
-    return {"intent_model_loaded": ai_service.intent_model is not None,
-            "retrieval_index_loaded": ai_service.vectorizer is not None,
+    meta = Path(settings.distilbert_path) / "metrics.json"
+    return {"distilbert": json.loads(meta.read_text()) if meta.exists() else None,
+            "intent_model_loaded": ai_service.intent_model is not None,
+            "retrieval_index_loaded": ai_service.retriever is not None,
             "retrieval_examples": len(ai_service.examples),
             "sentiment_model": "VADER lexicon baseline"}
+
+@router.post("/batch/jobs", status_code=202)
+def create_job(texts: list[str], user: User = Depends(get_current_user)):
+    if not texts or len(texts) > settings.max_upload_rows or any(len(t) > 10000 for t in texts):
+        raise HTTPException(400, "Send 1 to 1000 texts, each under 10,000 characters")
+    return {"job_id": analyze_batch.delay(user.id, texts).id}
+
+@router.get("/batch/jobs/{job_id}")
+def job_status(job_id: str, user: User = Depends(get_current_user)):
+    job = analyze_batch.AsyncResult(job_id)
+    if not job.successful():
+        return {"status": job.state}
+    if job.result["user_id"] != user.id:
+        raise HTTPException(404, "Job not found")
+    return {"status": job.state, "processed": job.result["processed"]}

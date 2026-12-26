@@ -1,0 +1,17 @@
+instruction,intent,predicted,confidence
+help creating account,registration_problems,create_account,0.7016712
+in whichsituations can i ask for a refund,check_refund_policy,get_refund,0.54733175
+canmcel order {{Order Number}},cancel_order,track_order,0.4318023
+when can I expect a refund,get_refund,track_refund,0.6309725
+how can i tfack purchase {{Order Number}},track_order,cancel_order,0.8981323
+help me creting a {{Account Type}} account,create_account,delete_account,0.96908945
+assistance to dowmload the invoice from {{Person Name}},get_invoice,check_invoice,0.995154
+i get an error when i try to make a transfer report it,payment_issue,registration_problems,0.8455939
+semd me bill #00108,get_invoice,check_invoice,0.5108761
+I get an error when I try to check out,payment_issue,registration_problems,0.8229094
+i havent signed up yet help me creatin a customer profile,create_account,contact_customer_service,0.8673531
+i want information about creatign a {{Account Category}} account,create_account,delete_account,0.9056541
+register,create_account,registration_problems,0.77861136
+assistance with hcanging order {{Order Number}},change_order,cancel_order,0.98809785
+can uhelp melocate order {{Order Number}},track_order,cancel_order,0.63799876
+need help to correc order {{Order Number}},change_order,cancel_order,0.4904256
