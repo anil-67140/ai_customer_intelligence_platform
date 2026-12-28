@@ -19,7 +19,7 @@ class AIService:
 
     def _load_bert(self):
         path = Path(settings.distilbert_path)
-        if (path / "config.json").exists():
+        if (path / "model.safetensors").exists():
             from transformers import pipeline
             self.bert = pipeline("text-classification", model=str(path), tokenizer=str(path))
 

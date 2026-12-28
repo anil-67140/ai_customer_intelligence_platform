@@ -91,7 +91,8 @@ elif page == "Knowledge assistant":
         try:
             data=api("POST","/api/v1/chat",json={"question":q})
             st.write(data["answer"])
-            st.caption(data["note"])
+            # st.caption(data["note"])
+            if data["generated"]: st.caption("Written by the LLM")
             with st.expander("Sources"): st.json(data["sources"])
         except Exception as e: st.error(str(e))
 elif page == "Analytics":
