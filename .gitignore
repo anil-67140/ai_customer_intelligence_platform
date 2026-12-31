@@ -10,3 +10,6 @@ artifacts/distilbert/model.safetensors
 .streamlit/
 
 
+
+artifacts/index/
+artifacts/**/training_args.bin

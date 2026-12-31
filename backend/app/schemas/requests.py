@@ -16,6 +16,7 @@ class AnalyzeRequest(BaseModel):
 
 class ChatRequest(BaseModel):
     question: str = Field(min_length=3, max_length=5000)
+    category: str | None = None
 
 class FeedbackRequest(BaseModel):
     corrected_intent: str = Field(min_length=2, max_length=120)

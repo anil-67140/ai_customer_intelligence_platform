@@ -1,0 +1,30 @@
+question,intent
+pls stop the thing i bought yesterday,cancel_order
+"changed my mind, dont send it",cancel_order
+add one more item to what i already bought,change_order
+where is my parcel??,track_order
+"its been a week and nothing arrived, where is it",track_order
+i want my money back,get_refund
+"money still not back in my bank, whats the status",track_refund
+in which cases do u give money back,check_refund_policy
+"cant get in, forgot my pasword",recover_password
+how do i sign up,create_account
+erase my profile for good,delete_account
+"my profile details are wrong, need to update them",edit_account
+move me over to my other profile,switch_account
+card keeps getting declined at checkout,payment_issue
+can i pay by paypal,check_payment_methods
+what shipping choices are there,delivery_options
+how many days till it gets here,delivery_period
+"i moved house, send it to the new place",change_shipping_address
+"stop the bot, i need a real person",contact_human_agent
+what hours can i call your support,contact_customer_service
+very unhappy with your service and want to report it,complaint
+show me my bill for last month,check_invoice
+need a copy of the receipt for my purchase,get_invoice
+will i be charged if i end it early,check_cancellation_fee
+stop sending me those weekly emails,newsletter_subscription
+where can i rate my experience,review
+how to buy something from you,place_order
+sign up form throws an error every time,registration_problems
+add a delivery location for the first time,set_up_shipping_address

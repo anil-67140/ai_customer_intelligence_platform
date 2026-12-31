@@ -9,13 +9,39 @@ InsightAI analyzes customer support messages. It detects the intent, scores the 
 
 - **Intent classification:** 27 intents, with a fine-tuned DistilBERT or a CPU-only TF-IDF + LinearSVC model
 - **Sentiment analysis:** VADER lexicon baseline
-- **Knowledge assistant:** Sentence Transformers and FAISS retrieval, with optional LLM answers that cite sources
+- **Knowledge assistant:** dense retrieval with FAISS (hybrid BM25 and cross-encoder reranking available for comparison), category filter, query rewriting and cited answers
+- **Reliability and safety:** retries, timeout, fallback model, rate limiting, injection check, semantic cache
+- **Evaluation and monitoring:** retrieval comparison, Ragas, Langfuse tracing, drift report, load test
 - **Batch processing:** CSV upload up to 1,000 rows, or background jobs with Celery and Redis
 - **Accounts and history:** hashed passwords, signed tokens, per-user records and label corrections
 - **Interfaces:** FastAPI REST API and Streamlit app
 - **Operations:** Docker Compose with PostgreSQL, Prometheus metrics, request logging, GitHub Actions
 
+## How it works
+
+```mermaid
+flowchart LR
+  Q[Question] --> S[Safety and cache] --> H[Dense search] --> L[LLM + fallback] --> A[Cited answer]
+  L -.traces.-> F[Langfuse]
+```
+
+More diagrams: [architecture](docs/architecture.md), [knowledge assistant](docs/knowledge-assistant.md).
+
 ## Results
+
+### Retrieval strategies
+
+Measured on 29 hand-written hard questions. A hit means a retrieved message has the same intent. Latency is from one local Windows run.
+
+| Strategy | hit@3 | MRR | NDCG@3 | Latency |
+|---|---|---|---|---|
+| **Dense (default)** | **0.759** | **0.759** | **0.724** | **45 ms** |
+| Hybrid (dense + BM25) | 0.759 | 0.718 | 0.649 | 150 ms |
+| Hybrid + reranking | 0.621 | 0.621 | 0.594 | 376 ms |
+
+Dense search scored as well as or better than the others and was fastest, so it is the default. The test set is small (one question is about 3 points), so treat the differences as indicative.
+
+### Intent classification
 
 DistilBERT and the TF-IDF baseline, compared on the same held-out 20% test split:
 
@@ -24,7 +50,7 @@ DistilBERT and the TF-IDF baseline, compared on the same held-out 20% test split
 | TF-IDF + LinearSVC | 99.27% | 99.19% |
 | DistilBERT (fine-tuned) | 99.68% | 99.63% |
 
-Retrieval on 500 test messages (a hit means the same intent): **hit@1 98.6%**, **hit@3 99.6%**.
+Earlier dense-only retrieval on 500 test messages (a hit means the same intent): **hit@1 98.6%**, **hit@3 99.6%**.
 
 The Bitext dataset is synthetic, so these scores are much higher than you should expect on real customer messages. The simple baseline is already very close to DistilBERT. See [model results](docs/model-results.md).
 
@@ -45,7 +71,9 @@ The Bitext dataset is synthetic, so these scores are much higher than you should
 | Area | Tools |
 |---|---|
 | ML and NLP | scikit-learn, Hugging Face Transformers, VADER |
-| Retrieval | Sentence Transformers (all-MiniLM-L6-v2), FAISS |
+| Retrieval | Sentence Transformers, FAISS, BM25, cross-encoder |
+| LLM and observability | LiteLLM, Langfuse |
+| Evaluation and testing | Ragas, Evidently, Locust |
 | Backend | FastAPI, Pydantic, SQLAlchemy, Celery |
 | Storage | SQLite or PostgreSQL, Redis |
 | UI | Streamlit |
@@ -105,8 +133,19 @@ All `/api/v1` routes except register and login need a bearer token.
 
 ```bash
 pytest
-python -m ml.evaluate_rag     # retrieval hit@3 and MRR
+python -m ml.evaluate_rag            # dense vs hybrid vs rerank: hit@3, MRR, NDCG, latency
 ```
+
+Extra tools (use a separate environment if versions clash):
+
+```bash
+pip install -r requirements-eval.txt
+python -m ml.evaluate_rag --answers   # Ragas; add --model NAME to compare models
+python -m ml.drift                    # drift report
+locust -H http://127.0.0.1:8000       # load test
+```
+
+The hard questions in `eval/questions.csv` are a small hand-written set.
 
 ## Project structure
 
@@ -123,7 +162,7 @@ docs/           diagrams and results
 ## Limitations
 
 - Portfolio MVP, not a hardened production service
-- No rate limiting, email verification or password reset
+- No email verification or password reset; the rate limit is per IP and kept in memory
 - Stored responses can contain unfilled placeholders such as `{{Order Number}}`
 - Sentiment is a lexicon baseline and has not been evaluated on this data
 - Model confidence is not calibrated in the app; LinearSVC gives none

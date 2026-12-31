@@ -12,6 +12,14 @@ app.add_middleware(CORSMiddleware, allow_origins=["http://localhost:8501", "http
     allow_credentials=True, allow_methods=["*"], allow_headers=["*"])
 app.include_router(router)
 
+from slowapi import Limiter, _rate_limit_exceeded_handler
+from slowapi.errors import RateLimitExceeded
+from slowapi.middleware import SlowAPIMiddleware
+from slowapi.util import get_remote_address
+app.state.limiter = Limiter(key_func=get_remote_address, default_limits=[settings.rate_limit])
+app.add_exception_handler(RateLimitExceeded, _rate_limit_exceeded_handler)
+app.add_middleware(SlowAPIMiddleware)
+
 @app.get("/")
 def root():
     return {"service": settings.app_name, "docs": "/docs", "health": "/health"}

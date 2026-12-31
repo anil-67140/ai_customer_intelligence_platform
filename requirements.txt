@@ -20,3 +20,9 @@ pytest>=8
 transformers>=4.46
 celery[redis]>=5.4,<6
 prometheus-fastapi-instrumentator>=7
+rank-bm25>=0.2.2
+litellm>=1.83
+slowapi>=0.1.9
+opentelemetry-sdk
+opentelemetry-exporter-otlp
+redis>=5

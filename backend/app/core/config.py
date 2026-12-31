@@ -11,6 +11,10 @@ class Settings(BaseSettings):
     redis_url: str = "redis://localhost:6379/0"
     distilbert_path: str = "artifacts/distilbert"
     top_k: int = 3
+    reranker_model: str = "cross-encoder/ms-marco-MiniLM-L-6-v2"
+    fallback_model: str = ""
+    fallback_api_key: str = ""
+    rate_limit: str = "60/minute"
     min_similarity: float = 0.35
     embedding_model: str = "sentence-transformers/all-MiniLM-L6-v2"
     llm_api_key: str = ""

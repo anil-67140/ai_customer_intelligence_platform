@@ -3,7 +3,8 @@ import joblib
 import pandas as pd
 from vaderSentiment.vaderSentiment import SentimentIntensityAnalyzer
 from backend.app.core.config import settings
-from backend.app.services.rag import Retriever, generate
+from backend.app.services.rag import Retriever, generate, rewrite
+from backend.app.services.safety import SemanticCache, is_injection
 
 class AIService:
     """CPU-first local inference. No paid API or GPU is required."""
@@ -71,19 +72,32 @@ class AIService:
             "confidence_note": "Confidence is a DistilBERT softmax score (not calibrated); LinearSVC gives none."
         }
 
-    def search(self, text: str, k: int | None = None):
+    def search(self, text: str, k: int | None = None, category: str | None = None):
         if self.retriever is None:
             return []
-        hits = self.retriever.search(text, k or settings.top_k)
-        return [{**self.examples[i], "similarity": round(score, 4)} for i, score in hits
-                if score >= settings.min_similarity]
+        allowed = None
+        if category:
+            allowed = {i for i, e in enumerate(self.examples) if e["category"].lower() == category.lower()}
+        hits = self.retriever.search(text, k or settings.top_k, allowed=allowed)
+        return [{**self.examples[i], "similarity": round(s, 4)} for i, s in hits if s >= settings.min_similarity]
 
-    def answer(self, question: str):
-        sources = self.search(question)
+    def answer(self, question: str, category: str | None = None):
+        if is_injection(question):
+            return {"answer": "I can only help with customer support questions.", "sources": [], "generated": False}
+        store = vector = None
+        if self.retriever is not None and settings.llm_api_key:
+            store, vector = SemanticCache(), self.retriever.embed([question])[0]
+            key = f"answers:{(category or 'all').lower()}"
+            if hit := store.get(key, vector):
+                return hit
+        sources = self.search(rewrite(question) if store else question, category=category)
         if not sources:
             return {"answer": "I could not find a relevant source. Escalating to a human agent.",
                     "sources": [], "generated": False}
         reply = generate(question, sources)
-        return {"answer": reply or sources[0]["response"], "sources": sources, "generated": bool(reply)}
+        result = {"answer": reply or sources[0]["response"], "sources": sources, "generated": bool(reply)}
+        if store and reply:
+            store.put(key, vector, result)
+        return result
 
 ai_service = AIService()

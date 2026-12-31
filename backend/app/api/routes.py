@@ -45,7 +45,7 @@ def analyze(payload: AnalyzeRequest, db: Session = Depends(get_db), user: User =
 
 @router.post("/chat")
 def chat(payload: ChatRequest, user: User = Depends(get_current_user)):
-    return ai_service.answer(payload.question)
+    return ai_service.answer(payload.question, payload.category)
 
 @router.post("/batch/analyze")
 async def batch_analyze(file: UploadFile = File(...), db: Session = Depends(get_db), user: User = Depends(get_current_user)):
