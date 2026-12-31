@@ -81,13 +81,13 @@ class AIService:
         hits = self.retriever.search(text, k or settings.top_k, allowed=allowed)
         return [{**self.examples[i], "similarity": round(s, 4)} for i, s in hits if s >= settings.min_similarity]
 
-    def answer(self, question: str, category: str | None = None):
+    def answer(self, question: str, category: str | None = None, user_id: int | None = None):
         if is_injection(question):
             return {"answer": "I can only help with customer support questions.", "sources": [], "generated": False}
         store = vector = None
         if self.retriever is not None and settings.llm_api_key:
             store, vector = SemanticCache(), self.retriever.embed([question])[0]
-            key = f"answers:{(category or 'all').lower()}"
+            key = f"answers:{user_id}:{(category or 'all').lower()}"
             if hit := store.get(key, vector):
                 return hit
         sources = self.search(rewrite(question) if store else question, category=category)

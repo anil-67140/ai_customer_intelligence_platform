@@ -10,7 +10,7 @@ InsightAI analyzes customer support messages. It detects the intent, scores the 
 - **Intent classification:** 27 intents, with a fine-tuned DistilBERT or a CPU-only TF-IDF + LinearSVC model
 - **Sentiment analysis:** VADER lexicon baseline
 - **Knowledge assistant:** dense retrieval with FAISS (hybrid BM25 and cross-encoder reranking available for comparison), category filter, query rewriting and cited answers
-- **Reliability and safety:** retries, timeout, fallback model, rate limiting, injection check, semantic cache
+- **Reliability and safety:** retries, timeout, fallback model, rate limiting, pattern-based prompt injection check, semantic cache
 - **Evaluation and monitoring:** retrieval comparison, Ragas, Langfuse tracing, drift report, load test
 - **Batch processing:** CSV upload up to 1,000 rows, or background jobs with Celery and Redis
 - **Accounts and history:** hashed passwords, signed tokens, per-user records and label corrections
@@ -21,7 +21,7 @@ InsightAI analyzes customer support messages. It detects the intent, scores the 
 
 ```mermaid
 flowchart LR
-  Q[Question] --> S[Safety and cache] --> H[Dense search] --> L[LLM + fallback] --> A[Cited answer]
+  Q[Question] --> S[Safety and cache] --> H[Dense search] --> L[LLM with fallback] --> A[Cited answer]
   L -.traces.-> F[Langfuse]
 ```
 
@@ -155,6 +155,7 @@ frontend/       Streamlit app
 ml/             data preparation, training, evaluation
 notebooks/      DistilBERT training in Colab
 artifacts/      models, figures and reports
+eval/           hand-written retrieval questions
 tests/          tests
 docs/           diagrams and results
 ```
